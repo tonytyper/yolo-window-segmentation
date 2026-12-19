@@ -1,0 +1,10 @@
+# Template for scoring on labeled images that cannot be published.
+# Copy to private/aerial_test.yaml. Only scores leave the private/ folder.
+path: private/aerial_test    # holds images/ and labels/
+train: images                # required by Ultralytics, not used for training
+val: images
+test: images
+names:
+  0: window
+title: Aerial test (private)
+pictures_are_public: false

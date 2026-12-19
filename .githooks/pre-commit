@@ -1,0 +1,3 @@
+#!/bin/sh
+PY=$(command -v python || command -v python3)
+exec "$PY" src/facade_windows/guard.py
