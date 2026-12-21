@@ -19,7 +19,7 @@ Precision and recall are at the confidence threshold that gives the best F1 scor
 | Step | Choice | Reason |
 |---|---|---|
 | Data | [Hznu Facade Dataset](https://doi.org/10.17632/k387xkyc5f.1): 624 photos from handheld cameras and drones | High resolution, outlined windows, CC BY 4.0 license |
-| Crops | 1600 px crops with 20% overlap | Shrinking a whole 4000 px photo to 640 px makes the windows very small |
+| Crops | 800 px crops with 20% overlap | Shrinking a whole 4000 px photo to 640 px makes the windows very small |
 | Splits | 70% train, 15% validation, 15% test, split by photo | Crops of the same building never appear on both sides |
 | Model | YOLO26n-seg, started from COCO weights | 2.7M parameters |
 | Scoring | Final scores use the test photos only | Validation photos choose the checkpoint, so scoring on them would look too good |
@@ -62,6 +62,7 @@ tests/                 unit tests, run on every push
 - All training photos come from one city, so other building styles may score lower.
 - It finds windows, not dirt, damage or whether a window is open.
 - Trained weights are not published. The steps above train a model from scratch.
+- Some windows in the dataset are unlabeled, and a few vents and railings are labeled as windows, so precision is likely understated.
 
 ## License
 
