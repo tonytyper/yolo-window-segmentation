@@ -1,0 +1,43 @@
+{
+  "run": "baseline",
+  "test_set": "HZNU test",
+  "pictures_are_public": true,
+  "images": 2572,
+  "windows": 15819,
+  "precision": 0.8708,
+  "recall": 0.812,
+  "map50": 0.8735,
+  "map50_95": 0.6258,
+  "inference_ms": 3.1,
+  "recall_by_group": {
+    "small (under 0.5%)": {
+      "found": 948,
+      "windows": 1950
+    },
+    "medium (0.5 to 2%)": {
+      "found": 5087,
+      "windows": 5982
+    },
+    "large (over 2%)": {
+      "found": 7410,
+      "windows": 7887
+    },
+    "fully in view": {
+      "found": 6917,
+      "windows": 8388
+    },
+    "cut off by the image edge": {
+      "found": 6528,
+      "windows": 7431
+    }
+  },
+  "training": {
+    "model": "yolo26n-seg",
+    "image_size": 640,
+    "epochs": 100,
+    "seed": 0,
+    "ultralytics": "8.4.240"
+  },
+  "crop": 800,
+  "note": "800 px crops"
+}

@@ -2,33 +2,78 @@
 
 [![CI](https://github.com/tonytyper/yolo-window-segmentation/actions/workflows/ci.yml/badge.svg)](https://github.com/tonytyper/yolo-window-segmentation/actions/workflows/ci.yml)
 
-Finds and outlines windows in photos of buildings with YOLO26 nano, a model sized for onboard computers.
+Instance segmentation of windows in building facade photos with YOLO26n-seg, a 2.7M-parameter model small enough for onboard computers. Trained on the public [HZNU facade dataset](https://doi.org/10.17632/k387xkyc5f.1), it reaches **0.874 mask mAP50** on held-out photos and runs in about 3 ms per 640 px crop on an RTX 2080.
 
-Windows are awkward to segment. Glass has no texture of its own, it reflects whatever is across the street, and one photo can hold dozens of small, nearly identical windows. This project trains on public facade photos and measures where the model fails as well as how it scores.
+The source photos are around 4,000 px wide with about 70 windows each, so most of the work is in the data handling and evaluation: photos are tiled into crops, split by photo so overlapping crops can't leak between train and test, and scored with a per-window recall breakdown that shows which windows the model misses.
 
 ## Results
 
 <!-- results:start -->
-No runs recorded yet.
+| Run | Test set | Images | Windows | Precision | Recall | Mask mAP50 | Mask mAP50-95 | Notes |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| baseline | HZNU test | 2572 | 15819 | 0.871 | 0.812 | 0.874 | 0.626 | 800 px crops |
+
+**Where `baseline` misses windows** (HZNU test, mask IoU of at least 0.5)
+
+| Windows | Found | Total | Recall |
+|---|---:|---:|---:|
+| small (under 0.5%) | 948 | 1950 | 48.6% |
+| medium (0.5 to 2%) | 5087 | 5982 | 85.0% |
+| large (over 2%) | 7410 | 7887 | 94.0% |
+| fully in view | 6917 | 8388 | 82.5% |
+| cut off by the image edge | 6528 | 7431 | 87.8% |
+
+![Labels and predictions for baseline](docs/images/baseline.jpg)
+
+Labels on the left, predictions on the right. Rows are the photos with the worst, middle and best recall. Photos: Hznu Facade Dataset, CC BY 4.0, cropped, with outlines added.
 <!-- results:end -->
 
-Precision and recall are at the confidence threshold that gives the best F1 score. The breakdown by window type uses a fixed confidence of 0.25.
+Images in the table are 800 px crops. Precision and recall are taken at the confidence threshold that maximizes F1. The breakdown matches each prediction to at most one labeled window at mask IoU 0.5 or higher, with confidence fixed at 0.25 (85.0% recall overall at that threshold). Window size is mask area as a share of the crop.
+
+### Reading the results
+
+**Small windows account for most of the misses.** Windows under 0.5% of the crop, about 2,000 px² or roughly 45 × 45 px at the 640 px input, make up 12% of the test windows and 42% of the misses. Their recall is 48.6%, against 94.0% for windows over 2%. YOLO's finest detection feature map has a stride of 8 px, so a window that size spans fewer than six cells, which is a known weak point for nano models at 640 px.
+
+**Clipped windows are not a weakness.** Windows cut off by the crop edge have higher recall (87.8%) than fully visible ones (82.5%). Size likely explains the reversal, since large windows are the ones that cross crop boundaries and small windows usually fit inside one crop. A size-by-edge cross-tabulation would separate the two effects.
+
+**Validation and test agree.** Training selected the epoch 26 checkpoint on validation (mask mAP50 0.858, mAP50-95 0.637). The test split, never used during training or selection, scores 0.874 and 0.626, so the result is not an artifact of checkpoint selection.
+
+**Masks add little over boxes here.** Box and mask mAP differ by at most 0.003 (box mAP50-95 0.629, mask 0.626). Most windows are close to rectangular, so once a window is found its box is nearly its mask. The drop from mAP50 to mAP50-95 comes from outline placement, which affects boxes equally.
+
+**Precision is probably understated.** Spot checks of the labels found unlabeled windows, and a few vents and glass railings labeled as windows. Some predictions counted as false positives are correct.
+
+### Training
+
+| Setting | Value |
+|---|---|
+| Starting weights | YOLO26n-seg pretrained on COCO |
+| Input size, batch | 640 px, 16 |
+| Epochs | 46, stopped early (patience 20), best at epoch 26 |
+| Augmentation | Ultralytics defaults including mosaic, plus scale ±50%, rotation ±5°, slight perspective, brightness and horizontal flips |
+| Hardware and time | One RTX 2080 (8 GB), 2.6 hours |
+| Inference | 3.1 ms per crop in batched validation, plus 1.1 ms preprocessing and 0.7 ms postprocessing |
 
 ## Method
 
 | Step | Choice | Reason |
 |---|---|---|
-| Data | [Hznu Facade Dataset](https://doi.org/10.17632/k387xkyc5f.1): 624 photos from handheld cameras and drones | High resolution, outlined windows, CC BY 4.0 license |
-| Crops | 800 px crops with 20% overlap | Shrinking a whole 4000 px photo to 640 px makes the windows very small |
-| Splits | 70% train, 15% validation, 15% test, split by photo | Crops of the same building never appear on both sides |
-| Model | YOLO26n-seg, started from COCO weights | 2.7M parameters |
-| Scoring | Final scores use the test photos only | Validation photos choose the checkpoint, so scoring on them would look too good |
+| Data | 624 photos from handheld cameras (380) and DJI drones (244), about 43,500 window outlines | High resolution, per-window polygons, CC BY 4.0 |
+| Filtering | Original photos only. Drone photos the dataset paper flags as distorted are dropped | The perspective-corrected copies show the same buildings again and would leak across splits |
+| Crops | 800 px with 20% overlap. Windows less than 15% visible in a crop are dropped | At full size, the median window is 132 px wide in a 4,000 px photo and would shrink to about 20 px at 640 |
+| Splits | 70% train, 15% validation, 15% test, assigned by photo | Overlapping crops of one photo never land on both sides of a split |
+| Scoring | Test split only, with recall broken down by window size and by edge clipping | Validation picks the checkpoint, and an overall mAP hides where the errors are |
 
-Recall is also broken down by window size, and by whether the image edge cuts the window off. An overall mAP hides both.
+## Next experiments
+
+- **Small windows:** train at 800 px, the crops' native resolution, instead of downscaling to 640, and compare 600 px crops at 640.
+- **Crop size:** sweep 600, 800 and 1,600 px crops with everything else fixed.
+- **Clipping:** cross-tabulate size and edge clipping to confirm the size explanation above.
+- **Label noise:** audit a random sample of false positives to estimate how much precision is understated.
+- **Deployment:** export to TensorRT FP16 and measure latency on an embedded GPU.
 
 ## Reproduce it
 
-You need Python 3.10 or newer. Training is practical only with a GPU.
+Needs Python 3.10 or newer. Training is practical only with a GPU.
 
 ```bash
 git clone https://github.com/tonytyper/yolo-window-segmentation
@@ -36,17 +81,17 @@ cd yolo-window-segmentation
 pip install -e ".[train,dev]"
 ```
 
-Download the [dataset](https://data.mendeley.com/datasets/k387xkyc5f/1) and put the contents of its `original` folder in `data/hznu/original`. Then:
+Download the [dataset](https://data.mendeley.com/datasets/k387xkyc5f/1) and extract `hznu_facade_dataset_original.zip` into `data/hznu/original`. Then:
 
 ```bash
-facade-windows inspect --source data/hznu/original    # check the labels, save previews
-facade-windows prepare --source data/hznu/original    # build the YOLO dataset
-yolo cfg=configs/baseline.yaml                        # train
+facade-windows inspect --source data/hznu/original               # label summary and previews
+facade-windows prepare --source data/hznu/original --crop 800    # crops, splits, YOLO labels
+yolo cfg=configs/baseline.yaml                                   # train
 facade-windows evaluate --run runs/segment/baseline --data data/hznu_yolo/data.yaml
-facade-windows report                                 # update the table above
+facade-windows report                                            # rebuild the Results section
 ```
 
-To score images you can't publish, start from [`configs/private_test.example.yaml`](configs/private_test.example.yaml). Only the scores are saved.
+To score images that can't be published, start from [`configs/private_test.example.yaml`](configs/private_test.example.yaml). Only the scores are saved.
 
 ## Layout
 
@@ -54,16 +99,17 @@ To score images you can't publish, start from [`configs/private_test.example.yam
 configs/               training and test set settings
 src/facade_windows/    label reading, cropping, evaluation, reporting
 results/               one JSON file per evaluation
-tests/                 unit tests, run on every push
+tests/                 unit tests, run in CI on every push
 ```
 
 ## Limitations
 
-- All training photos come from one city, so other building styles may score lower.
-- It finds windows, not dirt, damage or whether a window is open.
-- Trained weights are not published. The steps above train a model from scratch.
-- Some windows in the dataset are unlabeled, and a few vents and railings are labeled as windows, so precision is likely understated.
+- All photos come from one city, Hangzhou, so other architectural styles may score lower.
+- Splits are by photo. The dataset doesn't identify buildings, so two photos of the same building could land in different splits.
+- Some windows in the dataset are unlabeled, and a few vents and railings are labeled as windows.
+- The model finds windows only. It doesn't detect dirt, damage or open windows.
+- Trained weights are not published. The steps above reproduce them from scratch.
 
 ## License
 
-Code is [AGPL-3.0](LICENSE), the same as [Ultralytics](https://github.com/ultralytics/ultralytics). Data credits are in [DATA.md](DATA.md).
+Code is [AGPL-3.0](LICENSE), matching [Ultralytics](https://github.com/ultralytics/ultralytics). Dataset credits are in [DATA.md](DATA.md).
