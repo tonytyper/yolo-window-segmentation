@@ -6,6 +6,14 @@ Instance segmentation of windows in building facade photos with YOLO26n-seg, a 2
 
 The source photos are around 4,000 px wide with about 70 windows each, so most of the work is in the data handling and evaluation: photos are tiled into crops, split by photo so overlapping crops can't leak between train and test, and scored with a per-window recall breakdown that shows which windows the model misses.
 
+## Demo
+
+![Windows tracked on drone footage](https://github.com/user-attachments/assets/8c243c41-c804-410d-9621-43fb3d08df4c)
+
+Drone footage the model never saw in training: baseline with ByteTrack, 1920 × 1080. Full 30 seconds:
+
+https://github.com/user-attachments/assets/b47f4518-5598-4fa7-b3bd-80c5da181973
+
 ## Results
 
 | Run | Test set | Images | Windows | Precision | Recall | Mask mAP50 | Mask mAP50-95 | Notes |
