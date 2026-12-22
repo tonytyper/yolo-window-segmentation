@@ -63,3 +63,13 @@ def test_notes_state_crop_size_and_overall_recall():
     groups = {"fully in view": {"found": 6, "windows": 8}, "cut off by the image edge": {"found": 2, "windows": 2}}
     text = render([{**record("only", 0.5), "crop": 800, "recall_by_group": groups}])
     assert "Images are 800 px crops." in text and "(80.0% overall for `only` at that threshold)" in text
+
+
+def test_diagnostic_tables_appear_when_recorded():
+    groups = {"small (under 0.5%)": {"found": 1, "windows": 4}, "fully in view": {"found": 1, "windows": 4}}
+    extra = {"recall_by_size_iou30": {"small (under 0.5%)": {"found": 3, "windows": 4}},
+             "recall_by_size_and_position": {"small (under 0.5%), fully in view": {"found": 1, "windows": 4}}}
+    text = render([{**record("new", 0.5), "recall_by_group": groups, **extra}])
+    assert "| small (under 0.5%) | 4 | 25.0% | 75.0% |" in text
+    assert "| small (under 0.5%) | 25.0% of 4 | none |" in text
+    assert "two match thresholds" not in render([record("old", 0.5)])
