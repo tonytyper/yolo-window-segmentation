@@ -1,0 +1,21 @@
+# Run with: yolo cfg=configs/baseline.yaml
+task: segment
+mode: train
+
+model: yolo26n-seg.pt        # clean COCO weights
+data: data/hznu_yolo/data.yaml
+name: imgsz800
+
+epochs: 100
+patience: 20                 # stop early after 20 epochs with no improvement
+imgsz: 800
+batch: 12                    # 800 px uses more GPU memory, drop to 8 if it runs out
+seed: 0
+
+# Changes that help HZNU photos look more like aerial footage
+scale: 0.5                   # windows from half to 1.5x size
+degrees: 5                   # slight tilt
+perspective: 0.0003          # slight viewing angle
+hsv_v: 0.5                   # dark and bright scenes
+fliplr: 0.5
+flipud: 0.0

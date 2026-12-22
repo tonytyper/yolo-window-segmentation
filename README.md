@@ -8,27 +8,26 @@ The source photos are around 4,000 px wide with about 70 windows each, so most o
 
 ## Results
 
-<!-- results:start -->
 | Run | Test set | Images | Windows | Precision | Recall | Mask mAP50 | Mask mAP50-95 | Notes |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| baseline | HZNU test | 2572 | 15819 | 0.871 | 0.812 | 0.874 | 0.626 | 800 px crops |
+| imgsz800 | HZNU test | 2572 | 15819 | 0.870 | 0.795 | 0.871 | 0.634 | 800 px input, batch 12 |
+| baseline | HZNU test | 2572 | 15819 | 0.871 | 0.812 | 0.874 | 0.626 | 640 px input |
 
-**Where `baseline` misses windows** (HZNU test, mask IoU of at least 0.5)
+**Recall by window type** (HZNU test, mask IoU of at least 0.5)
 
-| Windows | Found | Total | Recall |
+| Windows | Total | `baseline` | `imgsz800` |
 |---|---:|---:|---:|
-| small (under 0.5%) | 948 | 1950 | 48.6% |
-| medium (0.5 to 2%) | 5087 | 5982 | 85.0% |
-| large (over 2%) | 7410 | 7887 | 94.0% |
-| fully in view | 6917 | 8388 | 82.5% |
-| cut off by the image edge | 6528 | 7431 | 87.8% |
+| small (under 0.5%) | 1950 | 48.6% | 43.6% |
+| medium (0.5 to 2%) | 5982 | 85.0% | 82.1% |
+| large (over 2%) | 7887 | 94.0% | 93.4% |
+| fully in view | 8388 | 82.5% | 79.8% |
+| cut off by the image edge | 7431 | 87.8% | 86.6% |
+
+Images are 800 px crops. Precision and recall are taken at the confidence threshold that maximizes F1. The recall breakdown matches each prediction to at most one labeled window at mask IoU 0.5 or higher, with confidence fixed at 0.25 (85.0% overall for `baseline` at that threshold). Window size is mask area as a share of the image.
 
 ![Labels and predictions for baseline](docs/images/baseline.jpg)
 
-Labels on the left, predictions on the right. Rows are the photos with the worst, middle and best recall. Photos: Hznu Facade Dataset, CC BY 4.0, cropped, with outlines added.
-<!-- results:end -->
-
-Images in the table are 800 px crops. Precision and recall are taken at the confidence threshold that maximizes F1. The breakdown matches each prediction to at most one labeled window at mask IoU 0.5 or higher, with confidence fixed at 0.25 (85.0% recall overall at that threshold). Window size is mask area as a share of the crop.
+Labels on the left, `baseline` predictions on the right. Rows are the photos with the worst, middle and best recall. Photos: Hznu Facade Dataset, CC BY 4.0, cropped, with outlines added.
 
 ### Reading the results
 
@@ -42,7 +41,24 @@ Images in the table are 800 px crops. Precision and recall are taken at the conf
 
 **Precision is probably understated.** Spot checks of the labels found unlabeled windows, and a few vents and glass railings labeled as windows. Some predictions counted as false positives are correct.
 
-### Training
+### Experiment: 800 px input
+
+Training at the crops' native 800 px instead of downscaling them to 640 gives a window at the small threshold about 56 px across instead of 45. The aim was to raise small-window recall. It went down instead.
+
+| Test set | `baseline` (640 px) | `imgsz800` (800 px) |
+|---|---:|---:|
+| Mask mAP50 | **0.874** | 0.871 |
+| Mask mAP50-95 | 0.626 | **0.634** |
+| Recall, small windows | **48.6%** | 43.6% |
+| Recall, all windows | **85.0%** | 83.0% |
+| Inference per crop | **3.1 ms** | 4.7 ms |
+| Training time | **2.6 h** | 3.7 h |
+
+Outlines fit slightly tighter at 800 px, which lifts mAP50-95, but recall falls in every size group and falls most for small windows. Each setting was trained once, and the 800 px run used batch 12 instead of 16 to fit in 8 GB, so differences under 0.01 mAP may be run-to-run noise. Even allowing for that, more input pixels didn't help small windows. One explanation is the labels themselves. On a window 45 px across, a few pixels of outline error push IoU below 0.5, so scoring small windows at a lower IoU threshold would separate windows the model misses from windows it finds but outlines loosely.
+
+`baseline` stays the reference model: higher recall, faster inference and cheaper training.
+
+### Training (`baseline`)
 
 | Setting | Value |
 |---|---|
@@ -65,8 +81,9 @@ Images in the table are 800 px crops. Precision and recall are taken at the conf
 
 ## Next experiments
 
-- **Small windows:** train at 800 px, the crops' native resolution, instead of downscaling to 640, and compare 600 px crops at 640.
-- **Crop size:** sweep 600, 800 and 1,600 px crops with everything else fixed.
+- **Small windows:** rescore them at mask IoU 0.3 to tell missed windows from loosely outlined ones.
+- **Run-to-run variance:** repeat `baseline` and `imgsz800` with three seeds each, so differences under 0.01 mAP can be judged.
+- **Crop size:** compare 600 and 1,600 px crops with everything else fixed, to see how much facade context matters.
 - **Clipping:** cross-tabulate size and edge clipping to confirm the size explanation above.
 - **Label noise:** audit a random sample of false positives to estimate how much precision is understated.
 - **Deployment:** export to TensorRT FP16 and measure latency on an embedded GPU.
@@ -88,7 +105,7 @@ facade-windows inspect --source data/hznu/original               # label summary
 facade-windows prepare --source data/hznu/original --crop 800    # crops, splits, YOLO labels
 yolo cfg=configs/baseline.yaml                                   # train
 facade-windows evaluate --run runs/segment/baseline --data data/hznu_yolo/data.yaml
-facade-windows report                                            # rebuild the Results section
+facade-windows report --featured baseline                        # rebuild the Results section
 ```
 
 To score images that can't be published, start from [`configs/private_test.example.yaml`](configs/private_test.example.yaml). Only the scores are saved.
