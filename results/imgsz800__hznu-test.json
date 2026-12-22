@@ -8,7 +8,7 @@
   "recall": 0.7948,
   "map50": 0.8706,
   "map50_95": 0.6341,
-  "inference_ms": 4.7,
+  "inference_ms": 5.3,
   "recall_by_group": {
     "small (under 0.5%)": {
       "found": 851,
@@ -29,6 +29,46 @@
     "cut off by the image edge": {
       "found": 6436,
       "windows": 7431
+    }
+  },
+  "recall_by_size_iou30": {
+    "small (under 0.5%)": {
+      "found": 899,
+      "windows": 1950
+    },
+    "medium (0.5 to 2%)": {
+      "found": 5075,
+      "windows": 5982
+    },
+    "large (over 2%)": {
+      "found": 7527,
+      "windows": 7887
+    }
+  },
+  "recall_by_size_and_position": {
+    "small (under 0.5%), fully in view": {
+      "found": 344,
+      "windows": 1080
+    },
+    "small (under 0.5%), cut off by the image edge": {
+      "found": 507,
+      "windows": 870
+    },
+    "medium (0.5 to 2%), fully in view": {
+      "found": 2673,
+      "windows": 3392
+    },
+    "medium (0.5 to 2%), cut off by the image edge": {
+      "found": 2240,
+      "windows": 2590
+    },
+    "large (over 2%), fully in view": {
+      "found": 3674,
+      "windows": 3916
+    },
+    "large (over 2%), cut off by the image edge": {
+      "found": 3689,
+      "windows": 3971
     }
   },
   "training": {
