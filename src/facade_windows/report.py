@@ -62,6 +62,22 @@ def render(records, featured=None, picture_exists=lambda path: Path(path).exists
              "Window size is mask area as a share of the image."]
     lines += ["", " ".join(n for n in notes if n)]
 
+    loose, combined = best.get("recall_by_size_iou30"), best.get("recall_by_size_and_position")
+    sizes = [g for g, t in best["recall_by_group"].items() if g not in POSITIONS and t["windows"]]
+    if loose:
+        lines += ["", f"**Recall by size at two match thresholds** (`{best['run']}`)", "",
+                  "| Windows | Total | IoU 0.5 | IoU 0.3 |", "|---|---:|---:|---:|"]
+        for size in sizes:
+            group = best["recall_by_group"][size]
+            lines.append(f"| {size} | {group['windows']} | {recall(group)} | {recall(loose[size])} |")
+    if combined:
+        lines += ["", f"**Recall by size and edge clipping** (`{best['run']}`, IoU 0.5)", "",
+                  "| Windows | " + " | ".join(POSITIONS) + " |", "|---|" + "---:|" * len(POSITIONS)]
+        for size in sizes:
+            cells = [combined.get(f"{size}, {p}", {"found": 0, "windows": 0}) for p in POSITIONS]
+            cells = [f"{recall(c)} of {c['windows']}" if c["windows"] else "none" for c in cells]
+            lines.append(f"| {size} | " + " | ".join(cells) + " |")
+
     picture = f"docs/images/{best['run']}.jpg"
     if best in public and picture_exists(picture):
         lines += ["", f"![Labels and predictions for {best['run']}]({picture})", "",

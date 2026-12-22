@@ -25,15 +25,33 @@ The source photos are around 4,000 px wide with about 70 windows each, so most o
 
 Images are 800 px crops. Precision and recall are taken at the confidence threshold that maximizes F1. The recall breakdown matches each prediction to at most one labeled window at mask IoU 0.5 or higher, with confidence fixed at 0.25 (85.0% overall for `baseline` at that threshold). Window size is mask area as a share of the image.
 
+**Recall by size at two match thresholds** (`baseline`)
+
+| Windows | Total | IoU 0.5 | IoU 0.3 |
+|---|---:|---:|---:|
+| small (under 0.5%) | 1950 | 48.6% | 51.6% |
+| medium (0.5 to 2%) | 5982 | 85.0% | 87.7% |
+| large (over 2%) | 7887 | 94.0% | 95.8% |
+
+**Recall by size and edge clipping** (`baseline`, IoU 0.5)
+
+| Windows | fully in view | cut off by the image edge |
+|---|---:|---:|
+| small (under 0.5%) | 36.9% of 1080 | 63.2% of 870 |
+| medium (0.5 to 2%) | 82.8% of 3392 | 88.0% of 2590 |
+| large (over 2%) | 94.8% of 3916 | 93.2% of 3971 |
+
 ![Labels and predictions for baseline](docs/images/baseline.jpg)
 
 Labels on the left, `baseline` predictions on the right. Rows are the photos with the worst, middle and best recall. Photos: Hznu Facade Dataset, CC BY 4.0, cropped, with outlines added.
 
 ### Reading the results
 
-**Small windows account for most of the misses.** Windows under 0.5% of the crop, about 2,000 px² or roughly 45 × 45 px at the 640 px input, make up 12% of the test windows and 42% of the misses. Their recall is 48.6%, against 94.0% for windows over 2%. YOLO's finest detection feature map has a stride of 8 px, so a window that size spans fewer than six cells, which is a known weak point for nano models at 640 px.
+**Small windows account for most of the misses, and the model misses them outright.** Windows under 0.5% of the crop, about 2,000 px² or roughly 45 × 45 px at the 640 px input, make up 12% of the test windows and 42% of the misses. Their recall is 48.6%, against 94.0% for windows over 2%. Loosening the match from IoU 0.5 to 0.3 only raises it to 51.6%, so these are missed detections, not loosely outlined ones.
 
-**Clipped windows are not a weakness.** Windows cut off by the crop edge have higher recall (87.8%) than fully visible ones (82.5%). Size likely explains the reversal, since large windows are the ones that cross crop boundaries and small windows usually fit inside one crop. A size-by-edge cross-tabulation would separate the two effects.
+**Genuinely small windows score lower than that.** Size is measured on the visible part of a window, so a large window mostly cut off by the crop edge counts as small. Split by clipping, small windows fully in view have 36.9% recall (1,080 windows), while clipped ones have 63.2% (870). The clipped group is likely made up largely of fragments of bigger windows, whose frames and glass are still drawn at a large scale.
+
+**Clipping is not a weakness, and size doesn't explain why.** Clipped windows score higher than fully visible ones within the small group (63.2% against 36.9%) and the medium group (88.0% against 82.8%), and about the same within the large group (93.2% against 94.8%). The fragment effect above is the likely cause, which measuring size on the full, unclipped window would confirm.
 
 **Validation and test agree.** Training selected the epoch 26 checkpoint on validation (mask mAP50 0.858, mAP50-95 0.637). The test split, never used during training or selection, scores 0.874 and 0.626, so the result is not an artifact of checkpoint selection.
 
@@ -54,7 +72,7 @@ Training at the crops' native 800 px instead of downscaling them to 640 gives a 
 | Inference per crop | **3.1 ms** | 4.7 ms |
 | Training time | **2.6 h** | 3.7 h |
 
-Outlines fit slightly tighter at 800 px, which lifts mAP50-95, but recall falls in every size group and falls most for small windows. Each setting was trained once, and the 800 px run used batch 12 instead of 16 to fit in 8 GB, so differences under 0.01 mAP may be run-to-run noise. Even allowing for that, more input pixels didn't help small windows. One explanation is the labels themselves. On a window 45 px across, a few pixels of outline error push IoU below 0.5, so scoring small windows at a lower IoU threshold would separate windows the model misses from windows it finds but outlines loosely.
+Outlines fit slightly tighter at 800 px, which lifts mAP50-95, but recall falls in every size group and falls most for small windows. Each setting was trained once, and the 800 px run used batch 12 instead of 16 to fit in 8 GB, so differences under 0.01 mAP may be run-to-run noise. Even allowing for that, more input pixels didn't help small windows, and rescoring at IoU 0.3 rules out loose outlines as the cause. One explanation that fits both results is the training labels: if many small windows are left unlabeled, the model learns to treat them as background.
 
 `baseline` stays the reference model: higher recall, faster inference and cheaper training.
 
@@ -81,10 +99,10 @@ Outlines fit slightly tighter at 800 px, which lifts mAP50-95, but recall falls 
 
 ## Next experiments
 
-- **Small windows:** rescore them at mask IoU 0.3 to tell missed windows from loosely outlined ones.
+- **Small-window labels:** check a sample of training crops for unlabeled small windows, to test whether the model is being taught to ignore them.
+- **Size by full window:** measure size on the unclipped outline in the original photo, so fragments of large windows stop counting as small.
 - **Run-to-run variance:** repeat `baseline` and `imgsz800` with three seeds each, so differences under 0.01 mAP can be judged.
 - **Crop size:** compare 600 and 1,600 px crops with everything else fixed, to see how much facade context matters.
-- **Clipping:** cross-tabulate size and edge clipping to confirm the size explanation above.
 - **Label noise:** audit a random sample of false positives to estimate how much precision is understated.
 - **Deployment:** export to TensorRT FP16 and measure latency on an embedded GPU.
 

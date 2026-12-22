@@ -30,3 +30,9 @@ def test_labels_are_read_in_pixels(tmp_path):
     (window,) = read_labels(path, 200, 100)
     assert np.allclose(window.bounds, (20, 10, 100, 50))
     assert read_labels(tmp_path / "missing.txt", 200, 100) == []
+
+
+def test_looser_threshold_accepts_a_loose_outline():
+    truth, loose_outline = [box(0, 0, 10, 10)], [box(4, 0, 14, 10)]
+    assert match(truth, loose_outline) == set()
+    assert match(truth, loose_outline, 0.3) == {0}

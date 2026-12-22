@@ -13,6 +13,8 @@ from .annotations import IMAGE_TYPES, read_image, to_polygons, write_image
 
 # Window area as a share of the image
 SIZES = {"small (under 0.5%)": (0, 0.005), "medium (0.5 to 2%)": (0.005, 0.02), "large (over 2%)": (0.02, 2)}
+POSITIONS = ("fully in view", "cut off by the image edge")
+LOOSE_IOU = 0.3
 TRUTH_COLOR, FOUND_COLOR = (80, 200, 80), (240, 130, 30)
 
 
@@ -76,6 +78,10 @@ def to_parts(geometry):
     return [geometry] if isinstance(geometry, Polygon) else list(geometry.geoms)
 
 
+def counts_to_json(counts):
+    return {group: {"found": hit, "windows": total} for group, (hit, total) in counts.items()}
+
+
 def run(args):
     from ultralytics import YOLO, __version__
 
@@ -90,7 +96,11 @@ def run(args):
 
     image_dir = Path(data["path"]) / data["test"]
     images = sorted(p for p in image_dir.rglob("*") if p.suffix.lower() in IMAGE_TYPES)
-    tally, samples = {name: (0, 0) for name in (*SIZES, "fully in view", "cut off by the image edge")}, []
+    # Recall counts per group: at IoU 0.5, at a looser IoU, and for each size and position pair
+    tally = {name: [0, 0] for name in (*SIZES, *POSITIONS)}
+    loose = {name: [0, 0] for name in SIZES}
+    combined = {f"{size}, {position}": [0, 0] for size in SIZES for position in POSITIONS}
+    samples = []
     for path in images:
         image = read_image(path)
         height, width = image.shape[:2]
@@ -102,11 +112,13 @@ def run(args):
         outlines = result.masks.xy if result.masks is not None else []
         found = [unary_union(to_polygons(o)) for o in outlines if len(o) >= 3]
         found = [f for f in found if f.area > 0]
-        matched = match(truth, found)
+        matched, matched_loose = match(truth, found), match(truth, found, LOOSE_IOU)
         for i, window in enumerate(truth):
-            for group in groups(window, width, height):
-                hit, total = tally.get(group, (0, 0))
-                tally[group] = (hit + (i in matched), total + 1)
+            size, position = groups(window, width, height)
+            for counts, hit in ((tally[size], i in matched), (tally[position], i in matched),
+                                (loose[size], i in matched_loose), (combined[f"{size}, {position}"], i in matched)):
+                counts[0] += hit
+                counts[1] += 1
         if truth:
             samples.append((len(matched) / len(truth), path, truth, found))
 
@@ -122,7 +134,9 @@ def run(args):
         "map50": round(float(scores.seg.map50), 4),
         "map50_95": round(float(scores.seg.map), 4),
         "inference_ms": round(float(scores.speed["inference"]), 1),
-        "recall_by_group": {g: {"found": h, "windows": n} for g, (h, n) in tally.items()},
+        "recall_by_group": counts_to_json(tally),
+        "recall_by_size_iou30": counts_to_json(loose),
+        "recall_by_size_and_position": counts_to_json(combined),
         "training": {"model": Path(settings["model"]).stem, "image_size": settings["imgsz"],
                      "epochs": settings["epochs"], "seed": settings["seed"], "ultralytics": __version__},
         "crop": data.get("crop"),

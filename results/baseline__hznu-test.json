@@ -31,6 +31,46 @@
       "windows": 7431
     }
   },
+  "recall_by_size_iou30": {
+    "small (under 0.5%)": {
+      "found": 1006,
+      "windows": 1950
+    },
+    "medium (0.5 to 2%)": {
+      "found": 5247,
+      "windows": 5982
+    },
+    "large (over 2%)": {
+      "found": 7559,
+      "windows": 7887
+    }
+  },
+  "recall_by_size_and_position": {
+    "small (under 0.5%), fully in view": {
+      "found": 398,
+      "windows": 1080
+    },
+    "small (under 0.5%), cut off by the image edge": {
+      "found": 550,
+      "windows": 870
+    },
+    "medium (0.5 to 2%), fully in view": {
+      "found": 2808,
+      "windows": 3392
+    },
+    "medium (0.5 to 2%), cut off by the image edge": {
+      "found": 2279,
+      "windows": 2590
+    },
+    "large (over 2%), fully in view": {
+      "found": 3711,
+      "windows": 3916
+    },
+    "large (over 2%), cut off by the image edge": {
+      "found": 3699,
+      "windows": 3971
+    }
+  },
   "training": {
     "model": "yolo26n-seg",
     "image_size": 640,
