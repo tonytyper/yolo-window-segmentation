@@ -39,5 +39,5 @@
     "ultralytics": "8.4.240"
   },
   "crop": 800,
-  "note": "800 px crops"
+  "note": "640 px input"
 }

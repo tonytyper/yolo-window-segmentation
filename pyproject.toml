@@ -27,3 +27,5 @@ line-length = 120
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
 ignore = ["B905"]
+[tool.pytest.ini_options]
+testpaths = ["tests"]
